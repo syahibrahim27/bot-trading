@@ -1,0 +1,225 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  admin
+  viewer
+
+  @@map("user_role")
+}
+
+enum Exchange {
+  binance
+  bybit
+  okx
+
+  @@map("exchange")
+}
+
+enum Timeframe {
+  oneMinute      @map("1m")
+  fiveMinutes    @map("5m")
+  fifteenMinutes @map("15m")
+  oneHour        @map("1h")
+  fourHours      @map("4h")
+  oneDay         @map("1d")
+
+  @@map("timeframe")
+}
+
+enum SignalStrategy {
+  ta
+  ml
+  arb
+  sentiment
+  final
+
+  @@map("signal_strategy")
+}
+
+enum SignalSide {
+  buy
+  sell
+  hold
+
+  @@map("signal_side")
+}
+
+enum TradeSide {
+  buy
+  sell
+
+  @@map("trade_side")
+}
+
+enum OrderType {
+  limit
+  market
+  stop
+
+  @@map("order_type")
+}
+
+enum OrderStatus {
+  pending
+  submitted
+  partial
+  filled
+  cancelled
+  rejected
+  error
+
+  @@map("order_status")
+}
+
+enum TradingMode {
+  paper
+  live
+
+  @@map("trading_mode")
+}
+
+enum PositionSide {
+  long
+  short
+
+  @@map("position_side")
+}
+
+enum PositionStatus {
+  open
+  closed
+
+  @@map("position_status")
+}
+
+model User {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(viewer)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  apiKeys ApiKey[]
+
+  @@map("users")
+}
+
+model ApiKey {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId              String   @map("user_id") @db.Uuid
+  exchange            Exchange
+  label               String
+  keyEncrypted        String   @map("key_encrypted")
+  keyNonce            String   @map("key_nonce")
+  secretEncrypted     String   @map("secret_encrypted")
+  secretNonce         String   @map("secret_nonce")
+  passphraseEncrypted String?  @map("passphrase_encrypted")
+  passphraseNonce     String?  @map("passphrase_nonce")
+  permissions         Json     @default("{}") @db.JsonB
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("api_keys")
+}
+
+model Signal {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ts         DateTime       @db.Timestamptz(6)
+  strategy   SignalStrategy
+  symbol     String
+  timeframe  Timeframe
+  side       SignalSide
+  confidence Decimal        @db.Decimal(5, 4)
+  score      Decimal        @db.Decimal(5, 4)
+  features   Json           @default("{}") @db.JsonB
+  rawOutput  Json           @default("{}") @map("raw_output") @db.JsonB
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("signals")
+}
+
+model StrategyConfig {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String   @unique
+  enabled       Boolean  @default(true)
+  weights       Json     @db.JsonB
+  thresholdBuy  Decimal  @map("threshold_buy") @db.Decimal(5, 4)
+  thresholdSell Decimal  @map("threshold_sell") @db.Decimal(5, 4)
+  riskParams    Json     @map("risk_params") @db.JsonB
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy     String   @map("updated_by") @db.Uuid
+
+  @@map("strategy_config")
+}
+
+model Order {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clientOrderId String      @unique @map("client_order_id")
+  exchange      Exchange
+  symbol        String
+  side          TradeSide
+  type          OrderType
+  qty           Decimal     @db.Decimal(38, 18)
+  price         Decimal?    @db.Decimal(38, 18)
+  stopPrice     Decimal?    @map("stop_price") @db.Decimal(38, 18)
+  status        OrderStatus @default(pending)
+  extOrderId    String?     @map("ext_order_id")
+  filledQty     Decimal     @default(0) @map("filled_qty") @db.Decimal(38, 18)
+  avgFillPrice  Decimal?    @map("avg_fill_price") @db.Decimal(38, 18)
+  fee           Decimal     @default(0) @db.Decimal(38, 18)
+  feeAsset      String?     @map("fee_asset")
+  signalId      String?     @map("signal_id") @db.Uuid
+  mode          TradingMode
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  errorMessage  String?     @map("error_message")
+
+  @@map("orders")
+}
+
+model Position {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  exchange      Exchange
+  symbol        String
+  side          PositionSide
+  qty           Decimal        @db.Decimal(38, 18)
+  avgEntry      Decimal        @map("avg_entry") @db.Decimal(38, 18)
+  currentPrice  Decimal        @map("current_price") @db.Decimal(38, 18)
+  unrealizedPnl Decimal        @default(0) @map("unrealized_pnl") @db.Decimal(38, 18)
+  realizedPnl   Decimal        @default(0) @map("realized_pnl") @db.Decimal(38, 18)
+  stopLoss      Decimal?       @map("stop_loss") @db.Decimal(38, 18)
+  takeProfit    Decimal?       @map("take_profit") @db.Decimal(38, 18)
+  openedAt      DateTime       @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt      DateTime?      @map("closed_at") @db.Timestamptz(6)
+  status        PositionStatus @default(open)
+  mode          TradingMode
+
+  @@map("positions")
+}
+
+model PnlDaily {
+  date          DateTime    @db.Date
+  mode          TradingMode
+  realizedPnl   Decimal     @default(0) @map("realized_pnl") @db.Decimal(38, 18)
+  unrealizedPnl Decimal     @default(0) @map("unrealized_pnl") @db.Decimal(38, 18)
+  feesPaid      Decimal     @default(0) @map("fees_paid") @db.Decimal(38, 18)
+  maxEquity     Decimal     @default(0) @map("max_equity") @db.Decimal(38, 18)
+  minEquity     Decimal     @default(0) @map("min_equity") @db.Decimal(38, 18)
+  drawdownPct   Decimal     @default(0) @map("drawdown_pct") @db.Decimal(10, 4)
+  tradesCount   Int         @default(0) @map("trades_count")
+  winCount      Int         @default(0) @map("win_count")
+  lossCount     Int         @default(0) @map("loss_count")
+
+  @@id([date, mode])
+  @@map("pnl_daily")
+}

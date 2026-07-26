@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.venv/
+venv/
+
+# Node / Next.js
+node_modules/
+.next/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Local environment and secrets
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+!*.env.example
+!.env.*.example
+
+# Runtime output
+logs/
+reports/
+*.log
+
+# ML/runtime artifacts
+ml/models/
+ml/mlruns/
+ml/reports/
+*.joblib
+*.pkl
+*.onnx
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Databases and local dumps
+*.sqlite
+*.db
+*.dump
+*.bak

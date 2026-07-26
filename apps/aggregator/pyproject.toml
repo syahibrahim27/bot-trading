@@ -1,0 +1,75 @@
+[project]
+name = "tradingbot-aggregator"
+version = "0.1.0"
+description = "Final signal aggregation, risk management, and execution router."
+requires-python = ">=3.11"
+dependencies = [
+  "ccxt>=4.4.50",
+  "numpy>=1.26.4",
+  "prometheus-client>=0.21.1",
+  "pydantic>=2.10.4",
+  "pydantic-settings>=2.7.0",
+  "redis>=5.2.1",
+  "SQLAlchemy>=2.0.36",
+  "structlog>=24.4.0"
+]
+
+[project.optional-dependencies]
+dev = [
+  "coverage[toml]>=7.6.9",
+  "mypy>=1.14.1",
+  "pytest>=8.3.4",
+  "pytest-asyncio>=0.25.0",
+  "pytest-cov>=6.0.0",
+  "ruff>=0.8.4"
+]
+
+[build-system]
+requires = ["hatchling>=1.26.3"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tradingbot_aggregator"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "RUF", "ASYNC"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src/tradingbot_aggregator", "tests"]
+mypy_path = ["src", "../../packages/db/python"]
+
+[[tool.mypy.overrides]]
+module = ["ccxt", "ccxt.*", "numpy", "redis.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["src", "../../packages/db/python"]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["tradingbot_aggregator"]
+omit = [
+  "*/__init__.py",
+  "*/config.py",
+  "*/executor.py",
+  "*/kill_switch.py",
+  "*/live_executor.py",
+  "*/main.py",
+  "*/observability.py",
+  "*/paper_engine.py",
+  "*/position_tracker.py",
+  "*/repository.py",
+]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

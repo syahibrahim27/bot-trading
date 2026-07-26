@@ -1,0 +1,21 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`MarkdownV2 formatters > escapes MarkdownV2 special characters 1`] = `"BTC\\_USDT \\(x\\) \\+1\\.2%\\!"`;
+
+exports[`MarkdownV2 formatters > formats daily summaries 1`] = `
+"📅 *Daily summary* 2026\\-06\\-26
+Trades: 12 \\(8W/4L, WR 66\\.67%\\)
+🟢 PnL: \\+42\\.30 USDT \\(\\+1\\.24%\\)
+Fees: 3\\.10 USDT
+Max DD: \\-0\\.80%
+Open: 2 positions"
+`;
+
+exports[`MarkdownV2 formatters > formats order filled notifications 1`] = `"✅ *FILLED* BUY 0\\.012 \`BTCUSDT\` @ 64,250\\.00 USDT \\(order \`abc\`\\)"`;
+
+exports[`MarkdownV2 formatters > formats position closed notifications 1`] = `
+"📊 *CLOSED* LONG \`BTCUSDT\` 0\\.012
+entry 64,250\\.00 USDT → exit 65,100\\.00 USDT
+🟢 PnL \\+10\\.20 USDT \\(\\+0\\.85%\\)
+hold 1h23m"
+`;

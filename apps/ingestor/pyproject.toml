@@ -1,0 +1,75 @@
+[project]
+name = "tradingbot-ingestor"
+version = "0.1.0"
+description = "Realtime market-data ingestor for Redis Streams and TimescaleDB."
+requires-python = ">=3.11"
+dependencies = [
+  "aiohttp>=3.10.11",
+  "asyncpg>=0.30.0",
+  "ccxt>=4.4.48",
+  "prometheus-client>=0.21.1",
+  "pydantic>=2.10.4",
+  "pydantic-settings>=2.7.0",
+  "PyYAML>=6.0.2",
+  "redis>=5.2.1",
+  "structlog>=24.4.0",
+  "tenacity>=9.0.0"
+]
+
+[project.optional-dependencies]
+dev = [
+  "coverage[toml]>=7.6.9",
+  "mypy>=1.14.1",
+  "pytest>=8.3.4",
+  "pytest-asyncio>=0.25.0",
+  "pytest-cov>=6.0.0",
+  "ruff>=0.8.4"
+]
+
+[build-system]
+requires = ["hatchling>=1.26.3"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tradingbot_ingestor"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "RUF", "ASYNC"]
+ignore = ["E741"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src/tradingbot_ingestor", "tests"]
+mypy_path = ["src", "../../packages/db/python"]
+
+[[tool.mypy.overrides]]
+module = ["asyncpg", "asyncpg.*", "ccxt.*", "redis.*", "tenacity", "yaml"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["src", "../../packages/db/python"]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["tradingbot_ingestor"]
+omit = [
+  "*/__init__.py",
+  "*/backfill.py",
+  "*/config.py",
+  "*/connectors/*",
+  "*/health.py",
+  "*/main.py",
+  "*/observability.py",
+  "*/schemas.py"
+]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

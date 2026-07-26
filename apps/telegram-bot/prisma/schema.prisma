@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Exchange {
+  binance
+  bybit
+  okx
+
+  @@map("exchange")
+}
+
+enum TradeSide {
+  buy
+  sell
+
+  @@map("trade_side")
+}
+
+enum OrderType {
+  limit
+  market
+  stop
+
+  @@map("order_type")
+}
+
+enum OrderStatus {
+  pending
+  submitted
+  partial
+  filled
+  cancelled
+  rejected
+  error
+
+  @@map("order_status")
+}
+
+enum TradingMode {
+  paper
+  live
+
+  @@map("trading_mode")
+}
+
+enum PositionSide {
+  long
+  short
+
+  @@map("position_side")
+}
+
+enum PositionStatus {
+  open
+  closed
+
+  @@map("position_status")
+}
+
+enum RiskEventType {
+  maxDailyLoss     @map("max_daily_loss")
+  maxDrawdown      @map("max_drawdown")
+  cooldown
+  killSwitchManual @map("kill_switch_manual")
+  apiError         @map("api_error")
+
+  @@map("risk_event_type")
+}
+
+model Order {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clientOrderId String      @unique @map("client_order_id")
+  exchange      Exchange
+  symbol        String
+  side          TradeSide
+  type          OrderType
+  qty           Decimal     @db.Decimal(38, 18)
+  price         Decimal?    @db.Decimal(38, 18)
+  stopPrice     Decimal?    @map("stop_price") @db.Decimal(38, 18)
+  status        OrderStatus @default(pending)
+  extOrderId    String?     @map("ext_order_id")
+  filledQty     Decimal     @default(0) @map("filled_qty") @db.Decimal(38, 18)
+  avgFillPrice  Decimal?    @map("avg_fill_price") @db.Decimal(38, 18)
+  fee           Decimal     @default(0) @db.Decimal(38, 18)
+  feeAsset      String?     @map("fee_asset")
+  signalId      String?     @map("signal_id") @db.Uuid
+  mode          TradingMode
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  errorMessage  String?     @map("error_message")
+
+  @@map("orders")
+}
+
+model Position {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  exchange      Exchange
+  symbol        String
+  side          PositionSide
+  qty           Decimal        @db.Decimal(38, 18)
+  avgEntry      Decimal        @map("avg_entry") @db.Decimal(38, 18)
+  currentPrice  Decimal        @map("current_price") @db.Decimal(38, 18)
+  unrealizedPnl Decimal        @default(0) @map("unrealized_pnl") @db.Decimal(38, 18)
+  realizedPnl   Decimal        @default(0) @map("realized_pnl") @db.Decimal(38, 18)
+  stopLoss      Decimal?       @map("stop_loss") @db.Decimal(38, 18)
+  takeProfit    Decimal?       @map("take_profit") @db.Decimal(38, 18)
+  openedAt      DateTime       @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt      DateTime?      @map("closed_at") @db.Timestamptz(6)
+  status        PositionStatus @default(open)
+  mode          TradingMode
+
+  @@map("positions")
+}
+
+model PnlDaily {
+  date          DateTime    @db.Date
+  mode          TradingMode
+  realizedPnl   Decimal     @default(0) @map("realized_pnl") @db.Decimal(38, 18)
+  unrealizedPnl Decimal     @default(0) @map("unrealized_pnl") @db.Decimal(38, 18)
+  feesPaid      Decimal     @default(0) @map("fees_paid") @db.Decimal(38, 18)
+  maxEquity     Decimal     @default(0) @map("max_equity") @db.Decimal(38, 18)
+  minEquity     Decimal     @default(0) @map("min_equity") @db.Decimal(38, 18)
+  drawdownPct   Decimal     @default(0) @map("drawdown_pct") @db.Decimal(10, 4)
+  tradesCount   Int         @default(0) @map("trades_count")
+  winCount      Int         @default(0) @map("win_count")
+  lossCount     Int         @default(0) @map("loss_count")
+
+  @@id([date, mode])
+  @@map("pnl_daily")
+}
+
+model RiskEvent {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ts         DateTime      @db.Timestamptz(6)
+  eventType  RiskEventType @map("event_type")
+  severity   Int
+  payload    Json          @default("{}") @db.JsonB
+  resolvedAt DateTime?     @map("resolved_at") @db.Timestamptz(6)
+
+  @@map("risk_events")
+}

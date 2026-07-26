@@ -1,0 +1,29 @@
+date_range:
+  start: "2026-01-01T00:00:00Z"
+  end: "2026-04-01T00:00:00Z"
+symbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
+timeframe: "5m"
+exchange: "binance"
+strategies_enabled: ["ta"]
+threshold_buy: 0.25
+threshold_sell: -0.25
+initial_capital: 10000
+fee_rate: 0.0004
+maker_fee_rate: 0.0002
+slippage_model: atr_based
+atr_slippage_multiplier: 0.04
+mode: fresh_compute
+report: true
+output_dir: reports
+database_url: "postgresql+asyncpg://trader:trader@localhost:55432/trading_bot"
+risk_params:
+  risk_per_trade_pct: 0.01
+  max_daily_loss_pct: 0.03
+  max_drawdown_pct: 0.12
+  max_concurrent_positions: 3
+  max_symbol_exposure_pct: 0.20
+  atr_stop_multiplier: 2.2
+  take_profit_r_multiple: 3.0
+  default_atr_pct: 0.01
+  lot_size: 0.0001
+  min_qty: 0.0

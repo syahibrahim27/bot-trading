@@ -1,0 +1,18 @@
+date_range:
+  start: "2026-01-01T00:00:00Z"
+  end: "2026-07-02T00:00:00Z"
+symbols: ["XAUUSDT"]
+timeframe: "5m"
+exchange: "binance"
+strategies_enabled: ["ta"]
+threshold_buy: 0.20
+threshold_sell: -0.20
+initial_capital: 10000
+fee_rate: 0.0004
+maker_fee_rate: 0.0002
+slippage_model: fixed_bps
+fixed_slippage_bps: 2
+mode: fresh_compute
+report: false
+output_dir: reports
+database_url: "postgresql+asyncpg://trader:trader@localhost:55432/trading_bot"

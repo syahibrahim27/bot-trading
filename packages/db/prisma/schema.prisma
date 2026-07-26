@@ -1,0 +1,348 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  admin
+  viewer
+
+  @@map("user_role")
+}
+
+enum Exchange {
+  binance
+  bybit
+  okx
+
+  @@map("exchange")
+}
+
+enum Timeframe {
+  oneMinute      @map("1m")
+  fiveMinutes    @map("5m")
+  fifteenMinutes @map("15m")
+  oneHour        @map("1h")
+  fourHours      @map("4h")
+  oneDay         @map("1d")
+
+  @@map("timeframe")
+}
+
+enum TradeSide {
+  buy
+  sell
+
+  @@map("trade_side")
+}
+
+enum SignalStrategy {
+  ta
+  ml
+  arb
+  sentiment
+  final
+
+  @@map("signal_strategy")
+}
+
+enum SignalSide {
+  buy
+  sell
+  hold
+
+  @@map("signal_side")
+}
+
+enum OrderType {
+  limit
+  market
+  stop
+
+  @@map("order_type")
+}
+
+enum OrderStatus {
+  pending
+  submitted
+  partial
+  filled
+  cancelled
+  rejected
+  error
+
+  @@map("order_status")
+}
+
+enum TradingMode {
+  paper
+  live
+
+  @@map("trading_mode")
+}
+
+enum PositionSide {
+  long
+  short
+
+  @@map("position_side")
+}
+
+enum PositionStatus {
+  open
+  closed
+
+  @@map("position_status")
+}
+
+enum RiskEventType {
+  maxDailyLoss     @map("max_daily_loss")
+  maxDrawdown      @map("max_drawdown")
+  cooldown
+  killSwitchManual @map("kill_switch_manual")
+  apiError         @map("api_error")
+
+  @@map("risk_event_type")
+}
+
+model User {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(viewer)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  apiKeys         ApiKey[]
+  strategyConfigs StrategyConfig[]
+  auditLogs       AuditLog[]
+
+  @@map("users")
+}
+
+model ApiKey {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId              String   @map("user_id") @db.Uuid
+  exchange            Exchange
+  label               String
+  keyEncrypted        String   @map("key_encrypted")
+  keyNonce            String   @map("key_nonce")
+  secretEncrypted     String   @map("secret_encrypted")
+  secretNonce         String   @map("secret_nonce")
+  passphraseEncrypted String?  @map("passphrase_encrypted")
+  passphraseNonce     String?  @map("passphrase_nonce")
+  permissions         Json     @default("{}") @db.JsonB
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, exchange, isActive], map: "idx_api_keys_user_exchange_active")
+  @@map("api_keys")
+}
+
+model Candle {
+  exchange    Exchange
+  symbol      String
+  timeframe   Timeframe
+  openTime    DateTime  @map("open_time") @db.Timestamptz(6)
+  closeTime   DateTime  @map("close_time") @db.Timestamptz(6)
+  open        Decimal   @db.Decimal(38, 18)
+  high        Decimal   @db.Decimal(38, 18)
+  low         Decimal   @db.Decimal(38, 18)
+  close       Decimal   @db.Decimal(38, 18)
+  volume      Decimal   @db.Decimal(38, 18)
+  quoteVolume Decimal   @map("quote_volume") @db.Decimal(38, 18)
+  tradesCount Int       @map("trades_count")
+
+  @@id([exchange, symbol, timeframe, openTime])
+  @@index([symbol, openTime(sort: Desc)], map: "idx_candles_symbol_open_time_desc")
+  @@map("candles")
+}
+
+model Tick {
+  exchange Exchange
+  symbol   String
+  ts       DateTime  @db.Timestamptz(6)
+  price    Decimal   @db.Decimal(38, 18)
+  qty      Decimal   @db.Decimal(38, 18)
+  side     TradeSide
+  tradeId  BigInt    @map("trade_id")
+
+  @@id([exchange, symbol, ts, tradeId])
+  @@index([symbol, ts(sort: Desc)], map: "idx_ticks_symbol_ts_desc")
+  @@map("ticks")
+}
+
+model OrderbookSnapshot {
+  exchange   Exchange
+  symbol     String
+  ts         DateTime @db.Timestamptz(6)
+  bids       Json     @db.JsonB
+  asks       Json     @db.JsonB
+  depthLevel Int      @map("depth_level")
+
+  @@id([exchange, symbol, ts, depthLevel])
+  @@index([symbol, ts(sort: Desc)], map: "idx_orderbook_symbol_ts_desc")
+  @@map("orderbook_snapshots")
+}
+
+model Signal {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ts         DateTime       @db.Timestamptz(6)
+  strategy   SignalStrategy
+  symbol     String
+  timeframe  Timeframe
+  side       SignalSide
+  confidence Decimal        @db.Decimal(5, 4)
+  score      Decimal        @db.Decimal(5, 4)
+  features   Json           @default("{}") @db.JsonB
+  rawOutput  Json           @default("{}") @map("raw_output") @db.JsonB
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  orders Order[]
+
+  @@index([ts], map: "idx_signals_ts")
+  @@index([symbol, ts(sort: Desc)], map: "idx_signals_symbol_ts_desc")
+  @@index([strategy, ts(sort: Desc)], map: "idx_signals_strategy_ts_desc")
+  @@map("signals")
+}
+
+model StrategyConfig {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String   @unique
+  enabled       Boolean  @default(true)
+  weights       Json     @db.JsonB
+  thresholdBuy  Decimal  @map("threshold_buy") @db.Decimal(5, 4)
+  thresholdSell Decimal  @map("threshold_sell") @db.Decimal(5, 4)
+  riskParams    Json     @map("risk_params") @db.JsonB
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy     String   @map("updated_by") @db.Uuid
+
+  updater User @relation(fields: [updatedBy], references: [id], onDelete: Restrict)
+
+  @@map("strategy_config")
+}
+
+model Order {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clientOrderId String      @unique @map("client_order_id")
+  exchange      Exchange
+  symbol        String
+  side          TradeSide
+  type          OrderType
+  qty           Decimal     @db.Decimal(38, 18)
+  price         Decimal?    @db.Decimal(38, 18)
+  stopPrice     Decimal?    @map("stop_price") @db.Decimal(38, 18)
+  status        OrderStatus @default(pending)
+  extOrderId    String?     @map("ext_order_id")
+  filledQty     Decimal     @default(0) @map("filled_qty") @db.Decimal(38, 18)
+  avgFillPrice  Decimal?    @map("avg_fill_price") @db.Decimal(38, 18)
+  fee           Decimal     @default(0) @db.Decimal(38, 18)
+  feeAsset      String?     @map("fee_asset")
+  signalId      String?     @map("signal_id") @db.Uuid
+  mode          TradingMode
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  errorMessage  String?     @map("error_message")
+
+  signal Signal?         @relation(fields: [signalId], references: [id], onDelete: SetNull)
+  fills  TradeExecuted[]
+
+  @@index([status, createdAt], map: "idx_orders_status_created_at")
+  @@index([symbol, createdAt(sort: Desc)], map: "idx_orders_symbol_created_at_desc")
+  @@map("orders")
+}
+
+model Position {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  exchange      Exchange
+  symbol        String
+  side          PositionSide
+  qty           Decimal        @db.Decimal(38, 18)
+  avgEntry      Decimal        @map("avg_entry") @db.Decimal(38, 18)
+  currentPrice  Decimal        @map("current_price") @db.Decimal(38, 18)
+  unrealizedPnl Decimal        @default(0) @map("unrealized_pnl") @db.Decimal(38, 18)
+  realizedPnl   Decimal        @default(0) @map("realized_pnl") @db.Decimal(38, 18)
+  stopLoss      Decimal?       @map("stop_loss") @db.Decimal(38, 18)
+  takeProfit    Decimal?       @map("take_profit") @db.Decimal(38, 18)
+  openedAt      DateTime       @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt      DateTime?      @map("closed_at") @db.Timestamptz(6)
+  status        PositionStatus @default(open)
+  mode          TradingMode
+
+  /// Partial unique index (exchange, symbol, mode) where status = 'open' is created in the SQL migration.
+  @@index([exchange, symbol, mode, status], map: "idx_positions_exchange_symbol_mode_status")
+  @@map("positions")
+}
+
+model TradeExecuted {
+  id       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId  String    @map("order_id") @db.Uuid
+  exchange Exchange
+  symbol   String
+  side     TradeSide
+  qty      Decimal   @db.Decimal(38, 18)
+  price    Decimal   @db.Decimal(38, 18)
+  fee      Decimal   @default(0) @db.Decimal(38, 18)
+  feeAsset String?   @map("fee_asset")
+  ts       DateTime  @db.Timestamptz(6)
+  isMaker  Boolean   @default(false) @map("is_maker")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, ts], map: "idx_trades_executed_order_ts")
+  @@index([symbol, ts(sort: Desc)], map: "idx_trades_executed_symbol_ts_desc")
+  @@map("trades_executed")
+}
+
+model PnlDaily {
+  date          DateTime    @db.Date
+  mode          TradingMode
+  realizedPnl   Decimal     @default(0) @map("realized_pnl") @db.Decimal(38, 18)
+  unrealizedPnl Decimal     @default(0) @map("unrealized_pnl") @db.Decimal(38, 18)
+  feesPaid      Decimal     @default(0) @map("fees_paid") @db.Decimal(38, 18)
+  maxEquity     Decimal     @default(0) @map("max_equity") @db.Decimal(38, 18)
+  minEquity     Decimal     @default(0) @map("min_equity") @db.Decimal(38, 18)
+  drawdownPct   Decimal     @default(0) @map("drawdown_pct") @db.Decimal(10, 4)
+  tradesCount   Int         @default(0) @map("trades_count")
+  winCount      Int         @default(0) @map("win_count")
+  lossCount     Int         @default(0) @map("loss_count")
+
+  @@id([date, mode])
+  @@map("pnl_daily")
+}
+
+model RiskEvent {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ts         DateTime      @db.Timestamptz(6)
+  eventType  RiskEventType @map("event_type")
+  severity   Int
+  payload    Json          @default("{}") @db.JsonB
+  resolvedAt DateTime?     @map("resolved_at") @db.Timestamptz(6)
+
+  @@index([eventType, ts(sort: Desc)], map: "idx_risk_events_type_ts_desc")
+  @@index([resolvedAt], map: "idx_risk_events_resolved_at")
+  @@map("risk_events")
+}
+
+model AuditLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ts          DateTime @db.Timestamptz(6)
+  userId      String?  @map("user_id") @db.Uuid
+  action      String
+  targetTable String   @map("target_table")
+  targetId    String?  @map("target_id") @db.Uuid
+  before      Json?    @db.JsonB
+  after       Json?    @db.JsonB
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([targetTable, targetId, ts(sort: Desc)], map: "idx_audit_log_target_ts_desc")
+  @@index([userId, ts(sort: Desc)], map: "idx_audit_log_user_ts_desc")
+  @@map("audit_log")
+}

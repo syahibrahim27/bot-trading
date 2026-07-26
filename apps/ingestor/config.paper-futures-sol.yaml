@@ -1,0 +1,30 @@
+mode: live
+backfill_enabled: false
+metrics_port: 9090
+health_port: 8080
+exchanges:
+  - name: binance
+    enabled: true
+    testnet: false
+    subscription:
+      symbols: ["SOLUSDT", "BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "LINKUSDT", "PAXGUSDT", "XAUUSDT"]
+      timeframes: ["5m"]
+      trades: true
+      depth: true
+      book_ticker: true
+      depth_level: 20
+batch:
+  candle_size: 200
+  trade_size: 1000
+  depth_size: 250
+  flush_interval_ms: 500
+retention:
+  candle_maxlen: 10000
+  live_candle_maxlen: 5000
+  tick_maxlen: 50000
+  depth_maxlen: 1000
+watchdog:
+  candle_seconds: 90
+  trade_seconds: 30
+  depth_seconds: 30
+  book_ticker_seconds: 30
